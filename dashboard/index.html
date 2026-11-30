@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied launch value</title>
+<meta name="description" content="758 protocols read from one sealed DefiLlama snapshot. The ones with no token yet, ranked by what a launch would be worth, each with a farm plan that states its cost and its time.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="brandline">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <h1>Token Radar</h1>
+        <p class="sub">Protocols still waiting on a token, ranked by what that token would be worth at launch.</p>
+      </div>
+    </div>
+    <dl class="facts" id="facts"></dl>
+  </div>
+</header>
+
+<section class="model wrap" id="model" aria-labelledby="model-h">
+  <h2 id="model-h">The value model</h2>
+  <p class="lede">Implied value is arithmetic on four fields the snapshot carries. No protocol is named anywhere in it, so the same four lines score all <span id="boardcount">200</span> rows.</p>
+  <div class="formula" role="math" aria-label="implied value formula">
+    <code>implied = TVL &times; <b id="m-base">0.28</b> &times; growth &times; maturity &times; chains</code>
+  </div>
+  <div class="terms" id="terms"></div>
+</section>
+
+<section class="wrap" id="board-wrap" aria-labelledby="board-h">
+  <div class="boardhead">
+    <div>
+      <h2 id="board-h">The board</h2>
+      <p class="lede" id="boardsub"></p>
+    </div>
+    <div class="controls">
+      <label class="field">
+        <span>Search</span>
+        <input id="q" type="search" placeholder="protocol, chain or category" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select id="fcat"><option value="">All</option></select>
+      </label>
+      <label class="field">
+        <span>Chain</span>
+        <select id="fchain"><option value="">All</option></select>
+      </label>
+      <label class="field">
+        <span>List</span>
+        <select id="flist">
+          <option value="">All rows</option>
+          <option value="watch">Watchlist only</option>
+          <option value="early">Below the floor</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Sort</span>
+        <select id="fsort">
+          <option value="rank">Rank</option>
+          <option value="implied">Implied value</option>
+          <option value="tvl">TVL</option>
+          <option value="growth">7-day growth</option>
+          <option value="age">Age without a token</option>
+        </select>
+      </label>
+      <button id="freset" class="reset" type="button">Reset</button>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <p id="count" aria-live="polite"></p>
+    <p class="chips" id="chips"></p>
+  </div>
+
+  <div class="tablewrap">
+    <table id="board">
+      <thead>
+        <tr>
+          <th class="num" data-sort="rank">#</th>
+          <th data-sort="name">Protocol</th>
+          <th data-sort="category">Category</th>
+          <th data-sort="chains">Chains</th>
+          <th class="num" data-sort="tvl">TVL</th>
+          <th class="num" data-sort="growth">7d</th>
+          <th class="num" data-sort="age">Age</th>
+          <th class="num" data-sort="implied">Implied value</th>
+          <th class="num">Detail</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>No row matches these filters.</p>
+  </div>
+  <p class="more"><button id="more" type="button" hidden>Show more rows</button></p>
+</section>
+
+<section class="wrap" id="live-wrap" aria-labelledby="live-h">
+  <h2 id="live-h">Already trading, kept apart</h2>
+  <p class="lede">These protocols record a token, so the board never models them: the market has already priced them. Their TVL over market cap says how much of the value is locked capital rather than speculation.</p>
+  <div class="livegrid" id="live"></div>
+</section>
+
+<section class="wrap" id="method" aria-labelledby="method-h">
+  <h2 id="method-h">How every farm plan is built</h2>
+  <p class="lede">A plan is six steps generated from the protocol's own record, never written by hand for a name. The action comes from its category, the capital and the hold from its TVL and its age, and the chain from the first chain it lists.</p>
+  <ol class="methodsteps">
+    <li><b>Segregate.</b> A fresh wallet per protocol, so a claim can never touch the rest.</li>
+    <li><b>Act.</b> One position in the protocol's own product, sized from its TVL: $50 below $100M, $100 to $250 above.</li>
+    <li><b>Record.</b> The pool or market, the amount and the transaction hash, in one file.</li>
+    <li><b>Hold.</b> 30 to 60 days depending on how young the protocol is, so any qualifying window is covered from day one.</li>
+    <li><b>Watch.</b> The app and the announcements weekly for a points programme, a snapshot date or a claim page.</li>
+    <li><b>Claim.</b> To the same fresh wallet, keep the transaction, then decide.</li>
+  </ol>
+</section>
+
+<footer class="wrap foot">
+  <p>One sealed snapshot, <span id="asof"></span>, read once from DefiLlama and never updated. Every figure on this page is arithmetic on that file: the board states its own claim about a launch value, and it predicts neither whether nor when any protocol issues a token.</p>
+</footer>
+
+<dialog id="detail" aria-labelledby="d-name">
+  <div class="dwrap">
+    <header class="dhead">
+      <div>
+        <p class="drank" id="d-rank"></p>
+        <h3 id="d-name"></h3>
+        <p class="dmeta" id="d-meta"></p>
+      </div>
+      <button class="close" id="d-close" type="button" aria-label="Close">&times;</button>
+    </header>
+    <div class="dbody">
+      <section>
+        <h4>Implied value, term by term</h4>
+        <table class="calc" id="d-calc"></table>
+        <p class="dtotal" id="d-total"></p>
+      </section>
+      <section>
+        <h4>Farm plan</h4>
+        <ol class="plan" id="d-plan"></ol>
+        <p class="dnote" id="d-note"></p>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
