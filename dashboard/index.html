@@ -24,12 +24,19 @@
 </header>
 
 <section class="model wrap" id="model" aria-labelledby="model-h">
-  <h2 id="model-h">The value model</h2>
-  <p class="lede">Implied value is arithmetic on four fields the snapshot carries. No protocol is named anywhere in it, so the same four lines score all <span id="boardcount">200</span> rows.</p>
+  <h2 id="model-h">The value model, fitted and then tested</h2>
+  <p class="lede">The snapshot carries 128 protocols whose token already trades, with their TVL and their market cap both in the file. That is a labelled sample, so the model is fitted on one half of it and scored on the half it never saw. No protocol is named anywhere in it.</p>
   <div class="formula" role="math" aria-label="implied value formula">
-    <code>implied = TVL &times; <b id="m-base">0.28</b> &times; growth &times; maturity &times; chains</code>
+    <code>implied = exp( <b id="m-a">7.13</b> + <b id="m-b">0.51</b> &times; ln&nbsp;TVL )</code>
   </div>
   <div class="terms" id="terms"></div>
+  <div class="honesty" id="honesty"></div>
+  <h3 class="fsub">Which fields survived the test</h3>
+  <table class="factors" id="factors">
+    <thead><tr><th>Field</th><th>Question it was asked</th><th class="num">Stat</th><th>Verdict</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="fnote" id="fnote"></p>
 </section>
 
 <section class="wrap" id="board-wrap" aria-labelledby="board-h">
@@ -64,6 +71,8 @@
         <select id="fsort">
           <option value="rank">Rank</option>
           <option value="implied">Implied value</option>
+          <option value="net">Net per hour</option>
+          <option value="band">Width of the 90% band</option>
           <option value="tvl">TVL</option>
           <option value="growth">7-day growth</option>
           <option value="age">Age without a token</option>
@@ -90,6 +99,8 @@
           <th class="num" data-sort="growth">7d</th>
           <th class="num" data-sort="age">Age</th>
           <th class="num" data-sort="implied">Implied value</th>
+          <th class="num" data-sort="band">90% band</th>
+          <th class="num" data-sort="net">Net / hour</th>
           <th class="num">Detail</th>
         </tr>
       </thead>
@@ -135,7 +146,7 @@
     </header>
     <div class="dbody">
       <section>
-        <h4>Implied value, term by term</h4>
+        <h4>Implied value, line by line</h4>
         <table class="calc" id="d-calc"></table>
         <p class="dtotal" id="d-total"></p>
       </section>

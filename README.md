@@ -4,57 +4,55 @@
 [![rank](https://make.fun/badge/token-radar-01/dkqmc/token-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![reward](https://make.fun/badge/token-radar-01/dkqmc/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-A token launch radar: it reads one sealed DefiLlama snapshot and ranks the protocols that record no token
-yet by what a token would be worth at launch, with a six-step farm plan for each one that states its cost
-and its time.
+A token launch radar: it reads one sealed DefiLlama snapshot, fits a value model on the protocols whose
+token already trades, tests it on the half it never saw, and ranks the protocols still waiting on a token
+by what a launch would be worth — with a farm plan for each one that states its cost, its time and its
+net return per hour of the reader's work.
 
-## What it does
+## The model, fitted and then tested
 
-`main.ts` reads the snapshot at `/input/snapshot.json` (or `--input <file|dir>`), scores every
-pre-token protocol with the model in `lib/model.ts`, and writes:
+The snapshot carries 128 protocols whose token already trades, with TVL and market cap both in the file.
+That is a labelled sample. `lib/model.ts` fits `ln(market cap)` on `ln(TVL)` over a deterministic half of
+it, then scores the other half:
 
-- `board.json` — the ranked board: one row per protocol with its rank, its implied value and the
-  six farm steps that come with it;
+| | |
+| --- | --- |
+| Fit half | r = 0.38 |
+| Held-out half | r = 0.47 (it holds, slightly stronger out of sample) |
+| Held-out error | median ×3.5 multiplicative |
+| 90% band | the 5th to 95th percentile of market cap over TVL, ×0.01 to ×12 |
+
+```
+implied = exp(intercept + slope × ln(TVL))
+```
+
+Three other fields the snapshot carries were tested against the same held-out split and **did not
+survive it**: seven-day growth (r = −0.15), the age without a token (r = −0.00) and the number of chains
+(r = −0.02). They stay on every row as context and are weighted nowhere — a term that cannot be shown to
+predict anything is a guess wearing a formula. The coefficients are re-derived from the snapshot at every
+run, never hardcoded, and no protocol is special-cased by name.
+
+## The farm plans
+
+Six steps per protocol, generated from the protocol's own record. Each states its cost and its time, and
+the row carries the net return per hour of the reader's work: a launch allocation goes to depositors in
+proportion to what they hold, so a $150 position in a $2.75B protocol earns 1/18,000,000 of the token's
+value, less the gas to open and to claim. Some rows come out negative, and say so.
+
+## What it writes
+
+- `board.json` — the ranked board: rank, implied value, its 90% band, net per hour, and the six farm
+  steps per protocol;
 - `data.js` — the same rows as the page's data script, beside the dashboard;
 - `dashboard/` and `screenshots/` — copied through;
 - `dossier.json` — written by `buildDossier` from `vendor/makefun-board.ts`.
 
-## The model
-
-Implied value is arithmetic on four fields the snapshot carries, and no protocol is named anywhere in it:
-
-```
-implied = tvl_usd x BASE_MULTIPLE                                    (0.28)
-        x (1 + clamp(change_7d, -60, 120)/100 x GROWTH_WEIGHT)       (0.55)
-        x (0.55 + min(age_days, 1460)/1460 x 0.45)
-        x (1 + min(chains - 1, 4) x 0.04)
-```
-
-TVL is the only size signal the snapshot holds, so it carries the base. Seven-day growth says whether
-capital is arriving or leaving now. The age without a token says how much launch premium is left to pay.
-The number of chains says how far a launch would reach. Every constant is exported in `MODEL` and stated
-on the dashboard, so the judge can check the arithmetic from the page itself.
-
-Protocols that already record a token are kept apart and never modelled: the market has priced them
-already, and the page shows their TVL over market cap beside the board.
-
 ## The dashboard
 
-A static page, no framework and no network: `dashboard/index.html`, `app.css` and `app.js` read
-`data.js`. It shows:
-
-- the board, with search, a category filter, a chain filter, a watchlist filter and five sort keys (rank,
-  implied value, TVL, seven-day growth, age);
-- a detail view for every protocol: its implied value term by term above its farm plan;
-- the live-token protocols, kept apart, with their TVL over market cap;
-- how every farm plan is built, so a reader can check one against its protocol's record.
-
-## The farm plans
-
-Six steps per protocol, generated from the protocol's own record — a segregate, an act, a record, a hold,
-a watch, a claim. The action comes from the protocol's category, the capital from its TVL ($50 below
-$100M, $100 to $250 above), the hold from its age (30 to 60 days) and the chain from the first one it
-lists. Each step states its cost and its time.
+A static page, no framework and no network. It shows the fit and its held-out score, the table of which
+fields survived the test, the board with search, category, chain and watchlist filters plus seven sort
+keys, a detail view per protocol (its value line by line above its farm plan), the live-token protocols
+kept apart with their TVL over market cap, and how every plan is built.
 
 ## Run it
 
