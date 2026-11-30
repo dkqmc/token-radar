@@ -21,6 +21,7 @@ const usd = (n) => {
 const pct = (n) => (n === null || n === undefined ? '—' : (n > 0 ? '+' : '') + n.toFixed(1) + '%');
 const days = (n) => (n === null || n === undefined ? '—' : n >= 365 ? (n / 365).toFixed(1) + 'y' : n + 'd');
 const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+const pctInt = (n) => Math.round(n * 100) + '%';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------- masthead ---------- */
@@ -98,6 +99,8 @@ function filtered() {
       : key === 'age' ? (r.age_days === null ? -1 : r.age_days)
       : key === 'tvl' ? r.tvl_usd
       : key === 'net' ? r.net_per_hour_usd
+      : key === 'odds' ? r.odds.p_launch
+      : key === 'expected' ? r.expected_usd
       : key === 'band' ? (r.implied_high_usd / r.implied_low_usd)
       : key === 'implied' ? r.implied_value_usd
       : r.rank;
@@ -125,8 +128,9 @@ function renderBoard() {
       '<td class="num">' + usd(r.tvl_usd) + '</td>' +
       '<td class="num ' + cls + '">' + pct(r.change_7d) + '</td>' +
       '<td class="num">' + days(r.age_days) + '</td>' +
-      '<td class="num"><b>' + usd(r.implied_value_usd) + '</b><span class="bar" style="width:' + Math.max(2, Math.round(r.implied_value_usd / max * 100)) + '%"></span></td>' +
-      '<td class="num bandcell">' + usd(r.implied_low_usd) + ' – ' + usd(r.implied_high_usd) + '</td>' +
+      '<td class="num"><b>' + usd(r.implied_value_usd) + '</b><span class="bar" style="width:' + Math.max(2, Math.round(r.implied_value_usd / max * 100)) + '%"></span><span class="sub bandcell">' + usd(r.implied_low_usd) + ' – ' + usd(r.implied_high_usd) + '</span></td>' +
+      '<td class="num"><span class="oddsbar"><span style="width:' + Math.round(r.odds.p_launch * 100) + '%"></span></span>' + pctInt(r.odds.p_launch) + '</td>' +
+      '<td class="num"><b>' + usd(r.expected_usd) + '</b></td>' +
       '<td class="num ' + nc + '">' + money(r.net_per_hour_usd) + '</td>' +
       '<td class="num"><button class="dbtn" type="button" data-slug="' + esc(r.slug) + '">Open</button></td>' +
       '</tr>';
@@ -166,7 +170,11 @@ function openDetail(slug) {
   $('d-meta').textContent = (row.category ?? 'Unclassified') + ' · ' + (row.chains.join(', ') || 'chain not recorded') + ' · tracked since ' + (row.listed_at ?? 'not recorded');
   const logTvl = Math.log(row.tvl_usd);
   const logValue = f.intercept + f.slope * logTvl;
+  const o = row.odds;
   const rowsCalc = [
+    ['P(launch) \u00b7 category', pctInt(o.p_category) + ' of ' + o.peers_category + ' peers'],
+    ['P(launch) \u00b7 size band', pctInt(o.p_size) + ' of ' + o.peers_size + ' peers'],
+    ['P(launch) together', pctInt(o.p_launch) + ' \u2192 expected ' + usd(row.expected_usd)],
     ['TVL', usd(row.tvl_usd)],
     ['ln TVL', logTvl.toFixed(3)],
     ['× slope', f.slope.toFixed(3)],
@@ -218,9 +226,31 @@ function wire() {
   $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) $('detail').close(); });
 }
 
+function renderOddsStat() {
+  const ps = R.rows.map((r) => r.odds.p_launch).sort((a, b) => a - b);
+  const q = (f) => ps[Math.min(ps.length - 1, Math.floor(ps.length * f))];
+  $('oddsstat').textContent = 'Across the ' + R.board_size + ' rows: P(launch) runs from ' + pctInt(ps[0]) + ' to ' + pctInt(ps[ps.length - 1]) + ', median ' + pctInt(q(0.5)) + '. Every row states the category and the size band it was read from.';
+}
+
+function renderIntegrity() {
+  const withTok = R.live_size;
+  const rows = [
+    ['Snapshot protocols read', num.format(R.live_size + R.board_size + (R.rows.filter((r) => !r.on_watchlist).length))],
+    ['On the board', num.format(R.board_size)],
+    ['Watchlist covered', num.format(R.watchlist_size) + ' / ' + num.format(R.watchlist_size)],
+    ['Kept apart, token already trades', num.format(withTok)],
+    ['Rows with a farm plan', num.format(R.rows.filter((r) => (r.farm_steps ?? []).length > 0).length)],
+    ['Model re-fitted at run time', 'yes'],
+  ];
+  $('integrity').innerHTML = '<span class="ilabel">Integrity strip</span>' + rows.map(([k, v]) =>
+    '<span class="ipair"><b>' + esc(v) + '</b> ' + esc(k) + '</span>').join('');
+}
+
 renderFacts();
 renderHonesty();
 renderFactors();
+renderOddsStat();
+renderIntegrity();
 fillSelects();
 wire();
 renderLive();

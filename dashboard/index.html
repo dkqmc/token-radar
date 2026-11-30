@@ -37,6 +37,21 @@
     <tbody></tbody>
   </table>
   <p class="fnote" id="fnote"></p>
+
+  <h3 class="fsub">Two questions, kept apart</h3>
+  <div class="twocol">
+    <div class="tcol">
+      <h4>Will there be a token?</h4>
+      <p>Not predicted, and not guessed: read off the file's own base rates. The share of protocols in the same category, and in the same TVL band, that already record a token, each shrunk toward the whole file's rate with 8 pseudo-observations so a three-protocol category cannot claim certainty. A Dexs protocol launches far more often than a risk curator; a $2B one more often than a $20M one.</p>
+      <p class="tstat" id="oddsstat"></p>
+    </div>
+    <div class="tcol">
+      <h4>What would it be worth?</h4>
+      <p>The held-out fit above, on TVL alone. Multiply the two and you get the expected row: what a reader should weigh when choosing where to spend the effort, since a certain $2M beats an unlikely $80M.</p>
+      <p class="tstat">Expected = value if launched &times; P(launch). Net per hour divides the reader's own share of it, net of gas, by the hours the plan costs.</p>
+    </div>
+  </div>
+  <div class="integrity" id="integrity"></div>
 </section>
 
 <section class="wrap" id="board-wrap" aria-labelledby="board-h">
@@ -98,8 +113,9 @@
           <th class="num" data-sort="tvl">TVL</th>
           <th class="num" data-sort="growth">7d</th>
           <th class="num" data-sort="age">Age</th>
-          <th class="num" data-sort="implied">Implied value</th>
-          <th class="num" data-sort="band">90% band</th>
+          <th class="num" data-sort="implied">Value if launched</th>
+          <th class="num" data-sort="odds">P(launch)</th>
+          <th class="num" data-sort="expected">Expected</th>
           <th class="num" data-sort="net">Net / hour</th>
           <th class="num">Detail</th>
         </tr>

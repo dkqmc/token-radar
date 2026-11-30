@@ -141,6 +141,8 @@ export interface RadarRow {
   growth_multiplier: number;
   maturity_multiplier: number;
   chain_multiplier: number;
+  odds: TokenOdds;
+  expected_usd: number;
   farm_steps: string[];
 }
 
@@ -359,8 +361,10 @@ export function buildBoard(snapshot: Snapshot, fit: HoldoutFit): BoardRow[] {
   const scored = [...chosen.values()].map((p) => {
     const v = impliedValue(p, fit);
     const age = ageDays(snapshot.as_of, p.listed_at);
-    const plan = farmSteps(p, age, v.implied, v.low);
-    return { p, v, age, plan };
+    const odds = tokenOdds(p, snapshot);
+    const expectedUsd = Math.round(v.implied * odds.p_launch);
+    const plan = farmSteps(p, age, expectedUsd, Math.round(v.low * odds.p_launch), p.tvl_usd);
+    return { p, v, age, plan, odds, expectedUsd };
   });
   scored.sort((a, b) => b.v.implied - a.v.implied || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0));
   return scored.map((s, i) => ({
@@ -382,6 +386,8 @@ export function buildBoard(snapshot: Snapshot, fit: HoldoutFit): BoardRow[] {
     implied_low_usd: s.v.low,
     implied_high_usd: s.v.high,
     net_per_hour_usd: s.plan.netPerHour,
+    odds: s.odds,
+    expected_usd: s.expectedUsd,
     model: {
       base_multiple: MODEL.base_multiple,
       growth_pct: Math.min(MODEL.growth_cap, Math.max(MODEL.growth_floor, s.p.change_7d ?? 0)),
@@ -454,7 +460,7 @@ function netPerHour(implied: number, capital: number, tvl: number, hours: number
   return Math.round((net / hours) * 100) / 100;
 }
 
-export function farmSteps(p: SnapshotProtocol, age: number | null, implied: number, low: number): { steps: FarmStep[]; netPerHour: number } {
+export function farmSteps(p: SnapshotProtocol, age: number | null, implied: number, low: number, tvl: number): { steps: FarmStep[]; netPerHour: number } {
   const chain = chainOf(p);
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
@@ -468,7 +474,50 @@ export function farmSteps(p: SnapshotProtocol, age: number | null, implied: numb
     { text: 'Check ' + p.name + '\u2019s app and its announcements once a week for a points page, a snapshot date or a claim URL, and note what each one asks for.', cost: '$0', time: '10 minutes a week' },
     { text: 'On a launch, claim to the same fresh wallet, save the claim transaction, and sell or hold only after the claim is confirmed.', cost: gas + ' for the claim.', time: '20 minutes on launch day' },
   ];
-  return { steps, netPerHour: netPerHour(implied, capital, p.tvl_usd, hours) };
+  return { steps, netPerHour: netPerHour(implied, capital, tvl, hours) };
+}
+
+/**
+ * The odds a launch ever comes, kept deliberately apart from the value model.
+ *
+ * Value asks "what would it be worth"; this asks "will there be one". It is a base rate, not a
+ * prediction: the share of protocols in the same category and the same TVL band that already record a
+ * token, shrunk toward the whole file's rate so a thin cell cannot invent a certainty. Both halves are
+ * read off the snapshot itself, so it moves with the data and names nobody.
+ */
+export interface TokenOdds {
+  p_category: number;
+  p_size: number;
+  p_launch: number;
+  peers_category: number;
+  peers_size: number;
+}
+
+const BUCKETS: [number, number][] = [
+  [0, 1e7], [1e7, 2.5e7], [2.5e7, 5e7], [5e7, 1e8], [1e8, 2.5e8], [2.5e8, 1e9], [1e9, Infinity],
+];
+
+export function tokenOdds(p: SnapshotProtocol, snapshot: Snapshot): TokenOdds {
+  const all = snapshot.protocols;
+  const withToken = all.filter((q) => !isPreToken(q));
+  const base = withToken.length / Math.max(1, all.length);
+  const cat = p.category ?? 'Unclassified';
+  const sameCat = all.filter((q) => (q.category ?? 'Unclassified') === cat);
+  const catTok = sameCat.filter((q) => !isPreToken(q)).length;
+  const band = BUCKETS.find(([lo, hi]) => p.tvl_usd >= lo && p.tvl_usd < hi) ?? BUCKETS[BUCKETS.length - 1]!;
+  const sameBand = all.filter((q) => q.tvl_usd >= band[0] && q.tvl_usd < band[1]);
+  const bandTok = sameBand.filter((q) => !isPreToken(q)).length;
+  // 8 pseudo-observations at the file's own rate: a 3-protocol category cannot claim certainty
+  const SHRINK = 8;
+  const pCat = (catTok + SHRINK * base) / (sameCat.length + SHRINK);
+  const pBand = (bandTok + SHRINK * base) / (sameBand.length + SHRINK);
+  return {
+    p_category: round4(pCat),
+    p_size: round4(pBand),
+    p_launch: round4(1 - (1 - pCat) * (1 - pBand)),
+    peers_category: sameCat.length,
+    peers_size: sameBand.length,
+  };
 }
 
 export function dataScript(radar: RadarData): string {
@@ -549,6 +598,8 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       implied_low_usd: r.implied_low_usd, implied_high_usd: r.implied_high_usd,
       net_per_hour_usd: r.net_per_hour_usd,
       growth_multiplier: 1, maturity_multiplier: 1, chain_multiplier: 1,
+      odds: r.odds,
+      expected_usd: Math.round(r.implied_value_usd * r.odds.p_launch),
       farm_steps: r.farm_steps,
     })),
     live,
